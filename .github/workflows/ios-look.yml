@@ -15,3 +15,4 @@ jobs:
       - run: bash mobile/test-ios.sh
       - if: always()
         run: tail -5 shots/build.log; python3 -m venv $RUNNER_TEMP/v && $RUNNER_TEMP/v/bin/pip -q install pillow && $RUNNER_TEMP/v/bin/python .github/look.py
+# retry 2
