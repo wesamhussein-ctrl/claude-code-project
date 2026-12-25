@@ -13,9 +13,18 @@ tap "الكورسات" || tap "كورسات" || fail "courses tab not found"; sl
 adb shell input keyevent 4; sleep 2; text | grep -q "اضغط على العضلة" && say "back button returns to the home screen" || fail "back button"
 adb exec-out screencap -p > shots/3-back.png
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8; adb exec-out screencap -p > shots/4-reopen.png
-sudo apt-get install -y -q python3-pil >/dev/null 2>&1; python3 -c "
+python3 -c "import PIL" 2>/dev/null || pip -q install --break-system-packages pillow; python3 - <<'PY' || bad=1
 from PIL import Image
-m=Image.open('shots/1-home.png').convert('RGB');w,h=m.size;top=m.getpixel((w//2,6));end=m.getpixel((8,h-6));print(top,end);raise SystemExit(max(top+end)>60)" && say "system bars are black" || fail "system bars are not black"
+bad=0
+def say(ok,t):
+    global bad; bad|=not ok; print('::%s title=android::%s'%('notice' if ok else 'error',t))
+for f in ('1-home','3-back','4-reopen'):
+    m=Image.open('shots/%s.png'%f).convert('RGB');w,h=m.size
+    if f=='1-home': say(max(m.getpixel((w//2,6))+m.getpixel((8,h-6)))<60,'system bars are black')
+    p=list(m.crop((w//4,int(h*.14),w*3//4,int(h*.62))).resize((90,190)).getdata());n=sum(min(c)>110 for c in p)/len(p)
+    say(n>.08,'3D body on screen in %s: %.0f%% of the stage'%(f,n*100))
+raise SystemExit(bad)
+PY
 adb logcat -d > shots/log.txt; grep -E "FATAL EXCEPTION|Uncaught|E Capacitor" shots/log.txt | head -5 | while read l; do echo "::warning title=android log::$l"; done
 grep -q "FATAL EXCEPTION" shots/log.txt && fail crash
 exit $bad

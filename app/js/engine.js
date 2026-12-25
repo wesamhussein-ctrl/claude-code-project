@@ -175,6 +175,8 @@ class Body {
 class Stage {
   constructor(canvas) {
     this.cv = canvas; const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    // الرسم يصير عند التغيير فقط، والتلفون قد يسحب ذاكرة الرسم ثم يرجعها: عندها نعيد الرسم حتى لا تبقى الشاشة فارغة
+    const again = () => { this.need = true; }; canvas.addEventListener('webglcontextrestored', again); document.addEventListener('visibilitychange', again); addEventListener('pageshow', again);
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping;
     const S = this.S = new T.Scene(); this.C = new T.PerspectiveCamera(24, 1, .05, 40);
     this.hemi = new T.HemisphereLight(0xffffff, 0x8a7f78, 1.55); S.add(this.hemi);
