@@ -64,12 +64,16 @@ function show(st) { // st: {ex, goal, focus, muscle, heat}
 let loadFail = false; const loadText = () => $('#loadt').textContent = loadFail ? tx('المجسم لا يعمل على هذا المتصفح أو انقطع الاتصال. اختر العضلة من القائمة، وكل التمارين مكتوبة بخطواتها.', 'The 3D body does not work in this browser, or the connection dropped. Pick a muscle from the list; every exercise has written steps.') : tx('يتم تحميل المجسم', 'Loading the 3D body');
 async function boot3d() {
   try {
-    stage = new Engine.Stage($('#cv'));
+    let left = 3; stage = new Engine.Stage($('#cv'));
     const total = 1731954, m = await Engine.fetchJSON('model.json', n => { $('#loadn').textContent = Math.min(99, Math.round(n / total * 100)) + '%'; });
-    body = new Engine.Body(m); stage.body = body; stage.S.add(body.mesh); player = new Motion.Player(stage, body); player.stop(); ready = true; $('#load').hidden = true;
-    stage.ontap = g => { if (['body', 'muscle', 'plan'].includes(R.v)) { if (g && !(R.v === 'plan' && player.id)) go(R.v === 'plan' ? { v: 'plan', m: g, goal: R.goal } : { v: 'muscle', m: g }); } };
-    let hv = 0; stage.onhover = e => { const n = performance.now(); if (n - hv < 70 || R.v !== 'body') return; hv = n; const g = stage.pick(e); $('#cv').classList.toggle('hit', !!g); body.paint(g ? { [g]: col(HOT.brand, .75) } : {}); cap.innerHTML = g ? `<b>${MU[g].n}</b><span>${tx('اضغط لاختيارها', 'Click to select')}</span>` : ''; };
-    show(shown); if (!calm && R.v === 'body' && !stage.touched) sweep();
+    body = new Engine.Body(m); mount();
+    function mount() {
+      stage.body = body; stage.S.add(body.mesh); player = new Motion.Player(stage, body); player.stop(); ready = true; $('#load').hidden = true;
+      stage.ontap = g => { if (['body', 'muscle', 'plan'].includes(R.v)) { if (g && !(R.v === 'plan' && player.id)) go(R.v === 'plan' ? { v: 'plan', m: g, goal: R.goal } : { v: 'muscle', m: g }); } };
+      let hv = 0; stage.onhover = e => { const n = performance.now(); if (n - hv < 70 || R.v !== 'body') return; hv = n; const g = stage.pick(e); $('#cv').classList.toggle('hit', !!g); body.paint(g ? { [g]: col(HOT.brand, .75) } : {}); cap.innerHTML = g ? `<b>${MU[g].n}</b><span>${tx('اضغط لاختيارها', 'Click to select')}</span>` : ''; };
+      stage.ondead = () => { if (!left--) return; const old = stage, cv = $('#cv').cloneNode(); $('#cv').replaceWith(cv); old.S.remove(body.mesh); old.dispose(); stage = new Engine.Stage(cv); mount(); };
+      show(shown); if (!calm && R.v === 'body' && !stage.touched) sweep();
+    }
   } catch (e) { console.error(e); $('#loadn').textContent = ''; loadFail = true; loadText(); if (R.v === 'body') { R.list = 1; render(); } }
 }
 function sweep() { const seq = ['chest', 'front_delt', 'biceps', 'abs', 'quads', 'calves']; seq.forEach((g, i) => setTimeout(() => { if (R.v === 'body' && !stage.touched) body.paint(i < seq.length ? { [g]: col(HOT.brand, .9) } : {}); }, 500 + i * 210)); setTimeout(() => { if (R.v === 'body' && !stage.touched) body.paint({}); }, 500 + seq.length * 210); }

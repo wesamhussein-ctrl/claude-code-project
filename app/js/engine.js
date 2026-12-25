@@ -187,7 +187,7 @@ class Stage {
     this.floorMat = new T.MeshStandardMaterial({ color: 0x181b18, roughness: .95 }); const f = new T.Mesh(new T.CircleGeometry(1.3, 96), this.floorMat); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; S.add(f);
     this.edge = new T.MeshBasicMaterial({ color: 0x1fc95f }); const e = new T.Mesh(new T.RingGeometry(1.3, 1.325, 96), this.edge); e.rotation.x = -Math.PI / 2; S.add(e);
     this.props = new T.Group(); S.add(this.props);
-    this.view = { az: .35, el: .06, dist: 5, tx: 0, ty: .9, tz: 0 }; this.goal = { ...this.view }; this.need = true; this.spin = 0;
+    this.view = { az: .35, el: .06, dist: 5, tx: 0, ty: .9, tz: 0 }; this.goal = { ...this.view }; this.need = true; this.spin = 0; this.blank = 0;
     this.pickRT = new T.WebGLRenderTarget(1, 1); this._bind(); this._ro = new ResizeObserver(() => this.resize()); this._ro.observe(canvas.parentElement); this.resize();
   }
   resize() { const p = this.cv.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return; this.R.setSize(w, h, false); this.C.aspect = w / h; this.C.updateProjectionMatrix(); this.w = w; this.h = h; this.fit(); this.need = true; }
@@ -227,8 +227,16 @@ class Stage {
     const ce = Math.cos(v.el), C = this.C; C.position.set(v.tx + v.dist * ce * Math.sin(v.az), Math.max(.12, v.ty + v.dist * Math.sin(v.el)), v.tz + v.dist * ce * Math.cos(v.az)); C.lookAt(v.tx, v.ty, v.tz);
     // الإضاءة تتبع الكاميرا جزئياً حتى تبقى العضلات واضحة من كل الجهات
     const a = v.az; this.key.position.set(v.tx + 3.2 * Math.sin(a + .75), 3.6, v.tz + 3.2 * Math.cos(a + .75)); this.key.target.position.set(v.tx, .7, v.tz); this.rim.position.set(3 * Math.sin(a + 2.7), 2, 3 * Math.cos(a + 2.7));
-    this.R.render(this.S, C);
+    this.R.render(this.S, C); if (this.blank != null) this.prove();
   }
+  // بعض الأجهزة تعطي لوحة رسم ميتة: كل شيء يعمل بلا خطأ ولا يظهر شيء. نقرأ سطراً من أول الرسمات، وإذا بقي فارغاً نطلب لوحة جديدة
+  prove() {
+    const g = this.R.getContext(), w = g.drawingBufferWidth, b = new Uint8Array(w * 4); if (g.isContextLost()) return;
+    g.readPixels(0, g.drawingBufferHeight >> 1, w, 1, g.RGBA, g.UNSIGNED_BYTE, b);
+    for (let i = 3; i < b.length; i += 4) if (b[i]) { this.blank = null; return; }
+    this.need = true; if (++this.blank > 5) { this.blank = null; this.ondead && this.ondead(); }
+  }
+  dispose() { this._ro.disconnect(); this.R.dispose(); this.R.forceContextLoss(); }
 }
 window.Engine = { Body, Stage, fetchJSON, V, clamp, lerp, smooth, D2R };
 })();
