@@ -1,15 +1,6 @@
-<<<<<<< HEAD
 name: diag
 on: { push: { branches: [ci-look], paths: ['.github/state.sh'] } }
 permissions: { contents: read }
-=======
-# يُشغَّل يدوياً من تبويب Actions. يبني نسختي الأندرويد والآيفون ويشغّلهما على جهاز وهمي ويصوّر الشاشة. لا ينشر شيئاً ولا يحتاج مفاتيح.
-name: mobile check
-on:
-  workflow_dispatch:
-permissions:
-  contents: read
->>>>>>> main
 jobs:
   diag:
     runs-on: ubuntu-latest

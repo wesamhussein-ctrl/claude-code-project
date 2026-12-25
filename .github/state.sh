@@ -9,3 +9,4 @@ adb logcat -d -v brief | grep -E "chromium|GLES|gralloc|EGL|OpenGL|HWUI|adalati|
 done
 python3 .github/look.py
 # with repair
+# with repair 2
