@@ -5,7 +5,7 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { bg: [old, new], n: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { bg: [old], n: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -15,7 +15,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: |
           [ ${{ matrix.bg }} = old ] && git show b00004c:mobile/android/app/src/main/res/values/styles.xml > android/app/src/main/res/values/styles.xml
-          grep -c windowBackground android/app/src/main/res/values/styles.xml
+          grep -c windowBackground android/app/src/main/res/values/styles.xml || true
           sed -i 's/"android": { "path": "android" }/"android": { "path": "android", "webContentsDebuggingEnabled": true }/' capacitor.config.json
           npm ci && npm run www && npx cap sync android
           export MM_KEYSTORE=$RUNNER_TEMP/t.jks MM_KEYSTORE_PASS=throwaway
