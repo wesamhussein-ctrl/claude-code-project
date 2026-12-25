@@ -1,9 +1,7 @@
-# يبني نسختي الأندرويد والآيفون ويشغّلهما على جهاز وهمي ويصوّر الشاشة. لا ينشر شيئاً ولا يحتاج مفاتيح.
+# يُشغَّل يدوياً من تبويب Actions. يبني نسختي الأندرويد والآيفون ويشغّلهما على جهاز وهمي ويصوّر الشاشة. لا ينشر شيئاً ولا يحتاج مفاتيح.
 name: mobile check
 on:
   workflow_dispatch:
-  push:
-    paths: ['app/**', 'mobile/**', '.github/workflows/mobile.yml']
 permissions:
   contents: read
 jobs:
