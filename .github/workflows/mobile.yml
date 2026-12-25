@@ -5,7 +5,7 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { bg: [old], n: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { bg: [nofix, fix], n: [1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -14,8 +14,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: |
-          [ ${{ matrix.bg }} = old ] && git show b00004c:mobile/android/app/src/main/res/values/styles.xml > android/app/src/main/res/values/styles.xml
-          grep -c windowBackground android/app/src/main/res/values/styles.xml || true
+          if [ ${{ matrix.bg }} = nofix ]; then git show c022556:app/js/engine.js > ../app/js/engine.js; fi
+          sed -i "s/this.cv = canvas; const R/window.__gl = []; for (const e of ['webglcontextlost', 'webglcontextrestored']) canvas.addEventListener(e, () => window.__gl.push(e.slice(12) + Math.round(performance.now()))); this.cv = canvas; const R/" ../app/js/engine.js; grep -c __gl ../app/js/engine.js
           sed -i 's/"android": { "path": "android" }/"android": { "path": "android", "webContentsDebuggingEnabled": true }/' capacitor.config.json
           npm ci && npm run www && npx cap sync android
           export MM_KEYSTORE=$RUNNER_TEMP/t.jks MM_KEYSTORE_PASS=throwaway
@@ -24,4 +24,4 @@ jobs:
         working-directory: mobile
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/diag.sh }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/real.sh }
