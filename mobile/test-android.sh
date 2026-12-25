@@ -13,6 +13,9 @@ tap "الكورسات" || tap "كورسات" || fail "courses tab not found"; sl
 adb shell input keyevent 4; sleep 2; text | grep -q "اضغط على العضلة" && say "back button returns to the home screen" || fail "back button"
 adb exec-out screencap -p > shots/3-back.png
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8; adb exec-out screencap -p > shots/4-reopen.png
+sudo apt-get install -y -q python3-pil >/dev/null 2>&1; python3 -c "
+from PIL import Image
+m=Image.open('shots/1-home.png').convert('RGB');w,h=m.size;top=m.getpixel((w//2,6));end=m.getpixel((8,h-6));print(top,end);raise SystemExit(max(top+end)>60)" && say "system bars are black" || fail "system bars are not black"
 adb logcat -d > shots/log.txt; grep -E "FATAL EXCEPTION|Uncaught|E Capacitor" shots/log.txt | head -5 | while read l; do echo "::warning title=android log::$l"; done
 grep -q "FATAL EXCEPTION" shots/log.txt && fail crash
 exit $bad
