@@ -1,0 +1,11 @@
+// يتأكد أن الاشتراك والسجل يرجعان من تخزين النظام إذا انمسحت ذاكرة المتصفح الداخلي: node mobile/test-native.cjs (بعد npm run www)
+const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=require('playwright'),www=__dirname+'/www';
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.png':'image/png'};
+const srv=http.createServer((q,r)=>{let f=path.join(www,q.url.split('?')[0]);if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'text/plain'});r.end(d)})}).listen(0,async()=>{
+const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']}),u='http://localhost:'+srv.address().port+'/',store={},errs=[];let bad=0;const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)bad++};
+const open=async()=>{const c=await b.newContext({viewport:{width:390,height:844}});await c.exposeFunction('__native',(m,o)=>{if(m==='set'){store[o.key]=o.value;return {}}return {value:store[o.key]??null}});await c.addInitScript(()=>{window.Capacitor={isNativePlatform:()=>true,nativePromise:(p,m,o)=>window.__native(m,o)}});const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('response',r=>{if(r.status()===404&&!r.url().includes('favicon'))errs.push('404 '+r.url())});await p.goto(u);await p.waitForSelector('h1');return p};
+const get=p=>p.evaluate(()=>localStorage.getItem('adalati.v1'));
+let p=await open();await p.waitForTimeout(1200);await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('adalati.v1')||'{}');o.marker='kept';localStorage.setItem('adalati.v1',JSON.stringify(o))});await p.waitForTimeout(900);
+ok('saved to system storage',/kept/.test(store['adalati.v1']||''));const before=store['adalati.v1'];await p.context().close();
+p=await open();await p.waitForTimeout(2500);const back=await get(p);ok('restored after browser storage was wiped',/kept/.test(back||''));const id=s=>{const o=JSON.parse(s);return o.dev||o.id||null};ok('same device id '+id(before),id(before)===id(back));ok('app is showing',(await p.innerText('h1')).length>3);await p.context().close();
+ok('no errors '+errs.join(' | '),!errs.length);await b.close();srv.close();process.exit(bad?1:0)});

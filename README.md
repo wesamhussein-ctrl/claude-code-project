@@ -20,6 +20,7 @@ cd app && python3 -m http.server
 | `app/` | التطبيق الجاهز للنشر. الأسعار وروابط الدفع والتواصل في `app/config.js` |
 | `artifact/index.html` | صفحة البداية لنسخة claude.ai، والباقي من `app/` |
 | `OWNER-GUIDE.md` | دليل صاحب التطبيق: الإعداد والبيع والتراخيص |
+| `mobile/` | نسخة الأندرويد والآيفون، والشرح في `mobile/README.md` |
 | `tools/package.sh` | يجهّز ملف ZIP للنشر |
 | `tools/generator/` | يبني مولّد أكواد التفعيل، ويحتاج المفتاح الخاص من خارج المستودع |
 | `tools/body-model/` | السكربتات التي بنت `app/model.json` من BodyParts3D |

@@ -17,3 +17,12 @@ __pycache__/
 *.pkl
 *.png
 !app/icons/*.png
+!mobile/**/*.png
+# مفاتيح توقيع التلفون
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+# يُنشأ من app/ بالأمر npm run sync
+mobile/www/
+mobile/android/app/src/main/assets/public/

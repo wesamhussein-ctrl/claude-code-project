@@ -1,0 +1,9 @@
+{
+  "appId": "com.adalati.mymuscle",
+  "appName": "عضلتي My Muscle",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "android": { "path": "android" },
+  "ios": { "path": "ios" },
+  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" } }
+}
