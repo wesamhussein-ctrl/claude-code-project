@@ -1,6 +1,6 @@
 P=com.adalati.mymuscle; mkdir -p shots
 adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
-for k in 1 2 3; do
+for k in 1 2; do
 adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity | grep -i totaltime
 for i in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -q "اضغط على العضلة" && break; sleep 3; done
 sleep 6; adb exec-out screencap -p > shots/$k.png
