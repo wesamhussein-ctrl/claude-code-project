@@ -1,5 +1,5 @@
 name: diag
-on: { push: { branches: [ci-look] } }
+on: { push: { branches: [ci-look], paths: ['.github/state.sh'] } }
 permissions: { contents: read }
 jobs:
   diag:
