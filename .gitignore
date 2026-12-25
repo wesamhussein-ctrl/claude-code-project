@@ -1,0 +1,19 @@
+# المفتاح الخاص والمولّد الذي يحتويه: لا يُرفعان أبداً
+.key.json
+key.json
+*.key
+*.pem
+private/
+مولد-*.html
+codes*.json
+codes*.txt
+.env
+.env.*
+# ناتج البناء والحزم
+out/
+*.zip
+node_modules/
+__pycache__/
+*.pkl
+*.png
+!app/icons/*.png
