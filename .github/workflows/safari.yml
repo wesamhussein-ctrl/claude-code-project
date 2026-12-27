@@ -1,0 +1,15 @@
+name: safari engine
+on: { push: { branches: [ci-look], paths: ['.github/workflows/safari.yml'] } }
+permissions: { contents: read }
+jobs:
+  safari:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps webkit > /dev/null 2>&1; npx playwright --version
+      - run: mkdir -p shots; ENGINE=webkit OUT=shots timeout 240 xvfb-run -a node tools/test/iphone.js || true
+      - run: python3 -m venv $RUNNER_TEMP/v && $RUNNER_TEMP/v/bin/pip -q install pillow && $RUNNER_TEMP/v/bin/python .github/look.py
