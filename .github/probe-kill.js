@@ -1,0 +1,1 @@
+(() => { const P = (k, v) => window.Capacitor.nativePromise('Preferences', 'set', { key: k, value: v }); setTimeout(() => P('seen', String(S.k || 0)), 3000); setTimeout(() => setInterval(() => { S.k = (S.k || 0) + 1; save(); }, 1000), 6000); })();
