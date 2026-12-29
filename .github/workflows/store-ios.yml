@@ -16,3 +16,4 @@ jobs:
       - if: always()
         run: grep -E "error:|BUILD" shots/build.log | head; python3 -m venv $RUNNER_TEMP/v && $RUNNER_TEMP/v/bin/pip -q install pillow && $RUNNER_TEMP/v/bin/python .github/look.py
 # again
+# window.STORE
