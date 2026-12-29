@@ -7,16 +7,19 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
-    "@capacitor/preferences": "^9.0.3"
+    "@capacitor/preferences": "^9.0.3",
+    "@capgo/native-purchases": "9.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1"
   },
   "scripts": {
     "www": "node build-www.mjs",
+    "www:store": "node build-www.mjs store",
     "sync": "node build-www.mjs && cap sync",
+    "sync:store": "node build-www.mjs store && cap sync",
     "apk": "npm run sync && cd android && ./gradlew assembleRelease",
-    "test": "node build-www.mjs && node test-native.cjs"
+    "test": "node build-www.mjs && node test-native.cjs && node build-www.mjs store && node test-store.cjs"
   },
   "engines": {
     "node": ">=24"

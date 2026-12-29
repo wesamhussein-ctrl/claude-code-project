@@ -14,7 +14,7 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - run: npm ci && npm run www && npx cap sync android
+      - run: npm ci && npm run www:store && npx cap sync android
         working-directory: mobile
       - name: Build the release variant with a throwaway key
         working-directory: mobile/android
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: npm ci && npm run www && npx cap sync ios
+      - run: npm ci && npm run www:store && npx cap sync ios
         working-directory: mobile
       - run: bash mobile/test-ios.sh
       - uses: actions/upload-artifact@v4
