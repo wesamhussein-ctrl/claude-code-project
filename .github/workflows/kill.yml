@@ -3,7 +3,7 @@ on: { push: { branches: [ci-look], paths: ['.github/workflows/kill.yml'] } }
 permissions: { contents: read }
 jobs:
   android:
-    strategy: { fail-fast: false, matrix: { native: [old, new] } }
+    strategy: { fail-fast: false, matrix: { native: [old, new], n: [1, 2] } }
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -24,3 +24,4 @@ jobs:
         with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/kill.sh }
 # second try
 # third try
+# fourth try
