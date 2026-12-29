@@ -3,9 +3,9 @@ on: { push: { branches: [ci-look], paths: ['.github/workflows/store-android.yml'
 permissions: { contents: read }
 jobs:
   android:
-    strategy: { fail-fast: false, matrix: { target: [google_apis_playstore, google_apis] } }
+    strategy: { fail-fast: false, matrix: { target: [google_apis_playstore, google_apis], n: [1, 2] } }
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
