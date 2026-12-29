@@ -5,15 +5,27 @@ jobs:
   ios:
     strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: npm ci && npm run www:store && cat ../.github/probe.js >> www/js/app.js && npx cap sync ios
+      - name: newest Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos
+      - run: npm ci && npm run www:store && npx cap sync ios
         working-directory: mobile
-      - run: ls -d /Applications/Xcode*.app; sed -i '' 's/sleep 30; xcrun simctl io $U screenshot shots\/1-home.png/sleep 30; xcrun simctl io $U screenshot shots\/1-home.png; sleep 45; xcrun simctl io $U screenshot shots\/2-store.png/' mobile/test-ios.sh && grep -c 2-store mobile/test-ios.sh; bash mobile/test-ios.sh
+      - name: archive for a real iPhone, unsigned
+        run: |
+          mkdir -p shots; cd mobile/ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/a.xcarchive -derivedDataPath $RUNNER_TEMP/da CODE_SIGNING_ALLOWED=NO archive > ../../../shots/archive.log 2>&1; echo "CHECK exit $?"
+          grep -E "error:|ARCHIVE" ../../../shots/archive.log | head
+          A=$RUNNER_TEMP/a.xcarchive/Products/Applications/App.app
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTXcode DTSDKName MinimumOSVersion ITSAppUsesNonExemptEncryption; do echo "CHECK $k $(plutil -extract $k raw $A/Info.plist)"; done
+          lipo -archs $A/App | sed 's/^/CHECK archs /'; du -sh $A | sed 's/^/CHECK size /'; find $A -name "*.xcprivacy" | sed 's/.*App.app/CHECK privacy /'
+          echo "CHECK paypal-wise-files $(grep -rilE 'paypal\.me|wesamh11' $A/public | wc -l)"
+      - run: cat ../.github/probe.js >> www/js/app.js && npx cap sync ios
+        working-directory: mobile
+      - run: sed -i '' 's/sleep 30; xcrun simctl io $U screenshot shots\/1-home.png/sleep 30; xcrun simctl io $U screenshot shots\/1-home.png; sleep 45; xcrun simctl io $U screenshot shots\/2-store.png/' mobile/test-ios.sh; bash mobile/test-ios.sh
       - if: always()
         run: grep -E "error:|BUILD" shots/build.log | head; python3 -m venv $RUNNER_TEMP/v && $RUNNER_TEMP/v/bin/pip -q install pillow && $RUNNER_TEMP/v/bin/python .github/look.py
-# again
-# window.STORE
