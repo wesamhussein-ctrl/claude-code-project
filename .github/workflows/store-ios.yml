@@ -1,0 +1,17 @@
+name: store ios
+on: { push: { branches: [ci-look], paths: ['.github/workflows/store-ios.yml'] } }
+permissions: { contents: read }
+jobs:
+  ios:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm run www:store && cat ../.github/probe.js >> www/js/app.js && npx cap sync ios
+        working-directory: mobile
+      - run: ls -d /Applications/Xcode*.app; sed -i '' 's/sleep 30; xcrun simctl io $U screenshot shots\/1-home.png/sleep 30; xcrun simctl io $U screenshot shots\/1-home.png; sleep 45; xcrun simctl io $U screenshot shots\/2-store.png/' mobile/test-ios.sh && grep -c 2-store mobile/test-ios.sh; bash mobile/test-ios.sh
+      - if: always()
+        run: grep -E "error:|BUILD" shots/build.log | head; python3 -m venv $RUNNER_TEMP/v && $RUNNER_TEMP/v/bin/pip -q install pillow && $RUNNER_TEMP/v/bin/python .github/look.py
