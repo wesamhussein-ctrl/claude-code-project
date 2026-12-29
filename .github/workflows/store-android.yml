@@ -3,7 +3,7 @@ on: { push: { branches: [ci-look], paths: ['.github/workflows/store-android.yml'
 permissions: { contents: read }
 jobs:
   android:
-    strategy: { fail-fast: false, matrix: { emoji: [with, without], n: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { page: [ours, plain], api: [34, 36] } }
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -12,8 +12,7 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - run: if [ ${{ matrix.emoji }} = without ]; then python3 .github/emoji.py mobile/android/app/src/main/AndroidManifest.xml; fi; grep -c EmojiCompat mobile/android/app/src/main/AndroidManifest.xml || true
-      - run: npm ci && npm run www:store && cat ../.github/probe-android.js >> www/js/app.js && npx cap sync android
+      - run: npm ci && npm run www:store && cat ../.github/probe-android.js >> www/js/app.js && if [ ${{ matrix.page }} = plain ]; then rm -rf www/* && echo '<!doctype html><title>x</title><p>hello</p>' > www/index.html; fi && npx cap sync android
         working-directory: mobile
       - working-directory: mobile/android
         run: |
@@ -22,4 +21,4 @@ jobs:
           for i in 1 2 3; do ./gradlew --no-daemon -q assembleRelease && break; sleep 20; done; python3 -m pip -q install --break-system-packages pillow
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/store.sh }
+        with: { api-level: '${{ matrix.api }}', target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/store.sh }

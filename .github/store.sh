@@ -1,6 +1,6 @@
-P=com.adalati.mymuscle; G=com.google.android.gms.persistent; mkdir -p shots; adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk; adb logcat -G 16M
+P=com.adalati.mymuscle; G=com.google.android.gms.persistent; mkdir -p shots; adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk; adb logcat -G 16M; adb shell dumpsys package com.google.android.webview | grep -m1 versionName | sed 's/^/RUN0 webview /'
 pid() { adb shell pidof $1 | tr -d '\r'; }
-conn() { adb shell dumpsys activity providers com.google.android.gms/.fonts.provider.FontsProvider | grep -E "$P" | sed "s/^/CONN$1 /" | head -6; }
+conn() { adb shell dumpsys activity providers com.google.android.gms/.fonts.provider.FontsProvider | grep -E -- "-> .*$P" | sed "s/^/CONN$1 /" | head -3; }
 adb logcat -b all -c; adb shell am start -W -n $P/.MainActivity | grep -i totaltime; sleep 4; A=$(pid $P); echo "RUN1 pid $A"
 for i in $(seq 1 30); do sleep 3; [ $i = 4 ] && conn 1; [ "$(pid $P)" = "$A" ] || { echo "RUN1 GONE after $((i*3+4))s"; break; }; done
 [ "$(pid $P)" = "$A" ] && echo "RUN1 STILL RUNNING" || echo "RUN1 APP CLOSED"; adb exec-out screencap -p > shots/1.png
