@@ -1,10 +1,13 @@
 /* نسخة المتجرين فقط: الاشتراك يُشترى ويُجدَّد من App Store أو Google Play. app.js يستعمل window.STORE إذا وُجد */
 (() => {
   const C = window.Capacitor, ID = window.CONFIG.storeProduct, apple = !!C && C.getPlatform && C.getPlatform() === 'ios', subs = apple ? {} : { productType: 'subs' };
-  const call = (m, o) => C && C.nativePromise ? C.nativePromise('NativePurchases', m, o || {}) : Promise.reject(new Error('no store'));
+  // المتجر لا يتحمل سؤالين معاً، فكل طلب ينتظر الذي قبله. وإذا لم يجب نتوقف عن الانتظار، ما عدا الشراء لأن الزبون يأخذ وقته
+  let line = Promise.resolve();
+  const call = (m, o) => { const ask = () => C && C.nativePromise ? C.nativePromise('NativePurchases', m, o || {}) : Promise.reject(new Error('no store'));
+    const run = line.then(() => m === 'purchaseProduct' ? ask() : new Promise((yes, no) => { const t = setTimeout(() => no(new Error('timeout')), window.STORE.wait); ask().then(yes, no).finally(() => clearTimeout(t)); })); line = run.catch(() => { }); return run; };
   const free = p => { const i = p && p.introductoryPrice; return i && +i.price === 0 && p.introEligibility !== 1 ? i : null; };
   window.STORE = {
-    apple, price: '', trial: 0, offer: '',
+    apple, wait: 15000, price: '', trial: 0, offer: '',
     // السعر والتجربة كما هي في المتجر وبعملة الزبون. على أندرويد كل عرض يأتي بسطر منفصل
     async load() {
       const all = ((await call('getProducts', { productIdentifiers: [ID], ...subs })).products || []), t = all.find(free), p = t || all[0]; if (!p) throw new Error('product not found');
