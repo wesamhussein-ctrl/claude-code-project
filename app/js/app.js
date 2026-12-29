@@ -35,7 +35,12 @@ function readCode(code) {
 }
 let licCache = null; const lic = () => { if (!S.lic) return null; if (!licCache) licCache = readCode(S.lic); return licCache.err || licCache.exp && Date.now() > licCache.exp * 1000 ? null : licCache; };
 const trialLeft = () => S.trial ? Math.max(0, Math.ceil((S.trial + C.trialDays * 864e5 - Date.now()) / 864e5)) : 0;
-const pro = () => !!lic() || trialLeft() > 0;
+// نسخة المتجرين: الاشتراك من App Store أو Google Play (mobile/store.js). نحفظ آخر جواب للمتجر أسبوعاً حتى يعمل التطبيق بلا إنترنت
+const ST = window.STORE || null, sub = () => !!S.sub && S.sub.until > Date.now(), member = () => ST ? sub() : !!lic();
+const pro = () => member() || !ST && trialLeft() > 0;
+let stBusy = '', stMsg = '', stTry = 0;
+async function stCheck() { try { S.sub = await ST.active() ? { until: Date.now() + 7 * 864e5 } : null; save(); } catch (_) { } }
+async function stSync() { const was = sub(), p = ST.price; await stCheck(); if (!ST.price || ST.trial) try { await ST.load(); } catch (_) { } stTry = 1; if (was !== sub() || p !== ST.price || R.v === 'pro') render(); }
 
 /* ---------- المسرح ---------- */
 let stage = null, body = null, player = null, ready = false, shown = {};
@@ -85,7 +90,7 @@ const TABS = () => [['body', tx('الجسم', 'Body'), 'body'], ['courses', tx('
 const TAB = { body: 'body', muscle: 'body', plan: 'body', ex: 'body', courses: 'courses', course: 'courses', builder: 'courses', coach: 'courses', today: 'today', session: 'today', done: 'today', progress: 'progress', calc: 'progress' };
 function go(r, replace) { R = r; try { history[replace ? 'replaceState' : 'pushState']({ r }, ''); } catch (_) { } render(); panel.scrollTop = 0; const h = panel.querySelector('h1'); if (h && !replace) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 addEventListener('popstate', e => { R = e.state && e.state.r || { v: 'body' }; render(); });
-const up = () => go({ muscle: { v: 'body' }, plan: { v: 'muscle', m: R.m }, ex: R.from || { v: 'body' }, course: { v: 'courses' }, builder: { v: 'courses' }, coach: { v: 'courses' }, session: { v: 'today' }, calc: { v: 'progress' }, credits: { v: 'settings' }, settings: { v: 'body' }, pro: R.from || { v: 'body' } }[R.v] || { v: 'body' });
+const up = () => go({ muscle: { v: 'body' }, plan: { v: 'muscle', m: R.m }, ex: R.from || { v: 'body' }, course: { v: 'courses' }, builder: { v: 'courses' }, coach: { v: 'courses' }, session: { v: 'today' }, calc: { v: 'progress' }, credits: { v: 'settings' }, privacy: R.from || { v: 'settings' }, settings: { v: 'body' }, pro: R.from || { v: 'body' } }[R.v] || { v: 'body' });
 const top_ = (t, back = 1) => `<div class="top">${back ? `<button class="bk" data-a="up" aria-label="${tx('رجوع', 'Back')}">${ic('back')}</button>` : ''}<h1>${t}</h1></div>`;
 const seg = (name, opts, val, label, col) => `<div class="seg" role="group" aria-label="${label}">${Object.entries(opts).map(([k, n]) => `<button data-a="set" data-k="${name}" data-val="${k}" aria-pressed="${String(val) === k}"${col ? ` data-goal="${k}" style="--sg:var(--g);--so:var(--on)"` : ''}>${n}</button>`).join('')}</div>`;
 const goalNames = () => Object.fromEntries(Object.entries(GO).map(([k, g]) => [k, g.n]));
@@ -109,6 +114,19 @@ const muscleList = () => ['f', 'b'].map(s => `<h2 class="tight">${s === 'f' ? tx
 // على الآيفون: ذاكرة المتصفح منفصلة عن ذاكرة التطبيق المضاف للشاشة الرئيسية، فرقم الجهاز يتغير بعد الإضافة. ننبه الزبون قبل أن يدفع
 const iosTab = () => !!document.querySelector('link[rel=manifest]') && (/iP(hone|ad|od)/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 const addHome = pay => !iosTab() ? '' : `<p class="note" data-ios>${pay ? `<b>${tx('قبل أن تدفع، أضف التطبيق إلى شاشتك الرئيسية وافتحه من أيقونته.', 'Before you pay, add the app to your Home Screen and open it from its icon.')}</b> ${tx('رقم جهازك هناك يختلف عن رقمك في المتصفح، والكود يعمل على رقم واحد فقط.', 'Your device ID there is different from the one in the browser, and a code works for one ID only.')}<br>` : `<b>${tx('ليعمل مثل أي تطبيق على جهازك:', 'To use it like any other app:')}</b> `}${tx(`افتح الرابط في Safari، اضغط مشاركة ${ic('share', 'in')} ثم «إضافة إلى الشاشة الرئيسية».`, `Open this link in Safari, tap Share ${ic('share', 'in')}, then “Add to Home Screen”.`)}</p>`;
+// صفحة الاشتراك في نسخة المتجرين. Apple تطلب ظهور السعر والمدة والتجديد وشروط الاستخدام والخصوصية هنا
+const PERKS = () => `<ul class="yes">${[tx('كل تمارين كل عضلة، وليس أول تمرينين فقط', 'Every exercise for every muscle, not just the first two'), tx('كل الكورسات: ضخامة، حرق، تنشيف، مؤخرة، أكتاف وذراع، بطن', 'All courses: mass, fat loss, get lean, glutes, shoulders and arms, abs'), tx('كورسك الخاص حسب عضلاتك وأيامك', 'Your own course, built around your muscles and days'), tx('خريطة أسبوعية على المجسم للعضلات التي تمرّنت', 'A weekly map on the 3D body of the muscles you trained')].map(x => `<li>${ic('ok')}<span>${x}</span></li>`).join('')}</ul>`;
+function storePage() {
+  const on = sub(), shop = ST.apple ? 'App Store' : 'Google Play', wait = stBusy ? ' disabled' : '', days = ST.trial > 0 ? pl(ST.trial, DAYS) : '', price = ltr(esc(ST.price));
+  return { flat: 1, stage: { goal: 'brand', ex: 'pullup' }, html: `${top_(on ? tx('اشتراكك مفعّل', 'Subscription active') : tx('افتح كل شيء', 'Unlock everything'))}
+      ${PERKS()}
+      ${on ? `<button class="btn sec" data-a="submanage">${tx('إدارة الاشتراك أو إلغاؤه', 'Manage or cancel subscription')}</button>` : ST.price ? `<div class="plans tight"><div class="plan">${tx('اشتراك شهري', 'Monthly subscription')}<b dir="ltr">${esc(ST.price)}</b><small>${tx('كل شهر', 'every month')}</small></div></div>
+      <button class="btn" data-a="subbuy"${wait}>${stBusy === 'buy' ? tx('لحظة…', 'One moment…') : ST.trial ? days ? tx(`ابدأ تجربة ${days} مجاناً`, `Start ${days} free`) : tx('ابدأ التجربة المجانية', 'Start your free trial') : tx('اشترك الآن', 'Subscribe now')}</button>
+      <p class="sub tight">${ST.trial ? tx(`بعد التجربة ${price} كل شهر. `, `After the trial, ${price} a month. `) : ''}${tx(`الاشتراك يتجدد تلقائياً كل شهر بسعر ${price} من حسابك في ${ltr(shop)}، إلا إذا ألغيته قبل موعد التجديد بيوم على الأقل. تلغيه بأي وقت من إعدادات حسابك في المتجر.`, `The subscription renews automatically every month at ${price} through your ${shop} account unless you cancel at least a day before it renews. You can cancel at any time in your store account settings.`)}</p>` : `<p class="note">${stTry ? tx(`تعذّر الوصول إلى ${ltr(shop)}. تأكد من الإنترنت ومن تسجيل دخولك في المتجر، ثم حاول مرة ثانية.`, `Could not reach ${shop}. Check your connection and that you are signed in to the store, then try again.`) : tx('يتم جلب السعر من المتجر…', 'Getting the price from the store…')}</p>${stTry ? `<button class="btn" data-a="subretry"${wait}>${tx('حاول مرة ثانية', 'Try again')}</button>` : ''}`}
+      <p class="note msg" role="status">${stMsg}</p>
+      ${on ? '' : `<button class="btn sec" data-a="subrestore"${wait}>${stBusy === 'restore' ? tx('لحظة…', 'One moment…') : tx('استرجاع اشتراك سابق', 'Restore purchases')}</button>`}
+      <p class="sub">${ST.apple ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">${tx('شروط الاستخدام', 'Terms of Use')}</a>${tx('، ', ', ')}` : ''}<button class="lnk" data-a="go" data-v="privacy">${tx('سياسة الخصوصية', 'Privacy Policy')}</button></p>` };
+}
 const V = {
   body() {
     const l = R.list; return { stage: { goal: 'brand' }, html: `<h1>${tx('اضغط على العضلة التي تريد تمرينها', 'Tap the muscle you want to train')}</h1><p class="sub tight">${tx('بعدها اختر هدفك، والتمرين يظهر لك على المجسم.', 'Then choose your goal, and the 3D body shows you the exercise.')}</p>
@@ -194,10 +212,10 @@ const V = {
       ${sel('p-act', tx('حركتك اليومية', 'Daily activity'), { 1.3: tx('جلوس أغلب اليوم', 'Sitting most of the day'), 1.45: tx('حركة خفيفة وتمرين 2 إلى 3 أيام', 'Light activity, training 2 to 3 days'), 1.6: tx('تمرين 4 إلى 5 أيام', 'Training 4 to 5 days'), 1.75: tx('عمل بدني أو تمرين يومي', 'Physical job or daily training') }, p.act)}${sel('p-goal', tx('الهدف', 'Goal'), goalNames(), p.goal)}<div id="calc">${calcOut(p)}</div>` };
   },
   pro() {
-    const L = lic(), t = trialLeft(), pays = C.plans.some(p => payWays(p).length), wa = !C.whatsapp ? web(C.contact) : `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(tx(`مرحباً، دفعت اشتراك ${C.name}. رقم جهازي: ${S.id}`, `Hello, I paid for ${C.nameEn || C.name}. My device ID: ${S.id}`))}`;
+    if (ST) return storePage(); const L = lic(), t = trialLeft(), pays = C.plans.some(p => payWays(p).length), wa = !C.whatsapp ? web(C.contact) : `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(tx(`مرحباً، دفعت اشتراك ${C.name}. رقم جهازي: ${S.id}`, `Hello, I paid for ${C.nameEn || C.name}. My device ID: ${S.id}`))}`;
     return { flat: 1, stage: { goal: 'brand', ex: 'pullup' }, html: `${top_(L ? tx('اشتراكك مفعّل', 'Subscription active') : tx('افتح كل شيء', 'Unlock everything'))}
       ${L ? `<p>${L.exp ? `${tx('ينتهي', 'Ends')} ${new Date(L.exp * 1000).toLocaleDateString(tx('ar-u-nu-latn', 'en-GB'), { dateStyle: 'long' })}.` : tx('مدى الحياة.', 'Lifetime.')}</p>` : t ? `<p class="note">${tx('تجربتك المجانية فعّالة، باقي', 'Your free trial is on. Time left:')} ${pl(t, DAYS)}.</p>` : ''}
-      <ul class="yes">${[tx('كل تمارين كل عضلة، وليس أول تمرينين فقط', 'Every exercise for every muscle, not just the first two'), tx('كل الكورسات: ضخامة، حرق، تنشيف، مؤخرة، أكتاف وذراع، بطن', 'All courses: mass, fat loss, get lean, glutes, shoulders and arms, abs'), tx('كورسك الخاص حسب عضلاتك وأيامك', 'Your own course, built around your muscles and days'), tx('خريطة أسبوعية على المجسم للعضلات التي تمرّنت', 'A weekly map on the 3D body of the muscles you trained')].map(x => `<li>${ic('ok')}<span>${x}</span></li>`).join('')}</ul>
+      ${PERKS()}
       ${!L && !S.trial && C.trialDays ? `<button class="btn" data-a="trial">${tx(`جرّب ${pl(C.trialDays, DAYS)} مجاناً`, `Try it free for ${pl(C.trialDays, DAYS)}`)}</button><p class="sub tight">${tx('بدون بطاقة ولا دفع، وتتوقف تلقائياً.', 'No card, no payment, and it stops by itself.')}</p>` : ''}
       ${L ? '' : addHome(1)}<h2>${C.plans.length > 1 || C.coach ? tx('الأسعار', 'Prices') : tx('السعر', 'Price')}</h2><div class="plans tight">${C.plans.map(p => `<div class="plan">${esc(tx(p.n, p.en || p.n))}<b dir="ltr">${esc(p.price)}</b>${p.note ? `<small>${esc(tx(p.note, p.noteEn || p.note))}</small>` : ''}${payBtns(p)}</div>`).join('')}${C.coach ? `<div class="plan">${tx('كورس شخصي', 'Personal course')}<b dir="ltr">${esc(C.coach.price)}</b><button class="btn sec sm" data-a="go" data-v="coach">${tx('التفاصيل', 'Details')}</button></div>` : ''}</div>
       <h2>${tx('طريقة التفعيل', 'How to activate')}</h2><ol class="steps tight"><li><span>${pays ? C.plans.length > 1 ? tx('ادفع من الزر تحت الخطة التي تريدها.', 'Pay with the button under the plan you want.') : tx('ادفع بالطريقة التي تناسبك تحت سعر الاشتراك.', 'Choose a payment button under the subscription price.') + payTo(C.plans[0]) : tx('ادفع. (رابط الدفع لم يُضف بعد)', 'Pay. (Payment link not added yet)')}</span></li><li><span>${tx('أرسل لنا رقم جهازك مع صورة إيصال الدفع:', 'Send us your device ID with a screenshot of the receipt:')}<span class="code">${S.id}</span><button class="btn sec sm" data-a="copy" data-t="${S.id}">${tx('نسخ الرقم', 'Copy ID')}</button>${wa ? `<a class="btn sm" style="margin-top:8px" href="${esc(wa)}" target="_blank" rel="noopener">${C.whatsapp ? tx('راسلنا على واتساب', 'Message us on WhatsApp') : tx('راسلنا', 'Message us')}</a>` : `<span style="display:block;margin-top:6px">${tx('(رابط التواصل لم يُضف بعد)', '(Contact link not added yet)')}</span>`}</span></li><li><span>${tx('ألصق الكود الذي يصلك منا هنا:', 'Paste the code we send you here:')}</span></li></ol>
@@ -212,12 +230,16 @@ const V = {
       ${area('p-want', tx('ماذا تريد أن تغيّر بجسمك؟', 'What do you want to change?'), p.want, tx('مثال: أكتاف أعرض وبطن أقل', 'For example: wider shoulders, smaller waist'))}${area('p-inj', tx('إصابات أو أمراض يجب أن يعرفها المدرب', 'Injuries or conditions your coach should know about'), p.inj, tx('اتركه فارغاً إذا لا يوجد', 'Leave empty if none'))}
       <h2>${tx('الدفع والإرسال', 'Pay and send')}</h2>${addHome(1)}<div id="req">${reqOut()}</div>` };
   },
+  privacy() {
+    const T = PRIVACY(!!ST)[isEn() ? 'en' : 'ar'];
+    return { flat: 1, stage: { goal: 'brand' }, html: `${top_(tx('سياسة الخصوصية', 'Privacy Policy'))}${T.map(([h, p]) => `<h2>${h}</h2><p class="sub tight">${p}</p>`).join('')}` };
+  },
   settings() {
     return { flat: 1, stage: { goal: 'brand' }, html: `${top_(tx('الإعدادات', 'Settings'))}<h3>اللغة / Language</h3>${seg('lang', { ar: 'العربية', en: 'English' }, S.lang, 'اللغة / Language')}${filters()}<h2>${tx('نسخة احتياطية', 'Backup')}</h2><p class="sub tight">${tx('سجلك محفوظ على هذا الجهاز فقط. انسخ الكود واحفظه عندك، وألصقه على الجهاز الجديد.', 'Your log is saved on this device only. Copy the code, keep it safe, and paste it on your new device.')}</p>
       <button class="btn sec" data-a="backup">${tx('انسخ النسخة الاحتياطية', 'Copy backup')}</button><textarea id="restore" aria-label="${tx('ألصق النسخة الاحتياطية', 'Paste a backup')}" placeholder="${tx('ألصق النسخة هنا للاسترجاع', 'Paste a backup here to restore it')}"></textarea><p class="note msg" id="resmsg" role="status"></p><button class="btn sec" data-a="restore">${tx('استرجع', 'Restore')}</button>
       <h2>${tx('تنبيه صحي', 'Health notice')}</h2><p class="sub tight">${tx('المحتوى تثقيفي ولا يغني عن الطبيب. إذا كانت لديك إصابة أو مرض مزمن أو حمل، استشر مختصاً قبل البدء.', 'This content is educational and does not replace a doctor. If you are injured, pregnant or have a chronic condition, ask a professional before you start.')}</p>
       <h2>${tx('الحقوق والتراخيص', 'Credits and licences')}</h2><div class="sub tight" dir="ltr" style="text-align:left;font-size:14px">BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International. Adapted: simplified, merged, rigged and coloured.<br>three.js r160 (MIT), TweetNaCl.js (Unlicense), Lalezar and Readex Pro (SIL OFL 1.1).</div>
-      <p class="sub">${tx('رقم الجهاز: ', 'Device ID: ')}${ltr(S.id)}</p>` };
+      <button class="btn sec" data-a="go" data-v="privacy">${tx('سياسة الخصوصية', 'Privacy Policy')}</button>${ST ? '' : `<p class="sub">${tx('رقم الجهاز: ', 'Device ID: ')}${ltr(S.id)}</p>`}` };
   },
 };
 const num = (id, l, v, a, b) => `<label class="f" for="${id}">${l}<input id="${id}" type="number" inputmode="decimal" min="${a}" max="${b}" value="${esc(v)}" data-c="${id}"></label>`;
@@ -295,13 +317,13 @@ const copy = async t => { try { await navigator.clipboard.writeText(t); toast(tx
 function render() {
   if (!V[R.v]) R = { v: 'body' }; const o = V[R.v](), goal = o.goal || o.stage.goal || 'brand', keep = panel.scrollTop;
   app.dataset.goal = goal; app.dataset.stage = o.flat ? '0' : '1'; app.dataset.tall = o.tall ? '1' : '0'; panel.innerHTML = o.html; panel.scrollTop = keep; const wk = panel.querySelector('.weeks [aria-pressed=true]'); if (wk) { const box = wk.parentElement, a = wk.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; }
-  $('#hbtns').innerHTML = `${lic() ? '' : `<button class="hb pill" data-a="go" data-v="pro">${trialLeft() ? tx(`تجربة: ${pl(trialLeft(), DAYS)}`, `${pl(trialLeft(), DAYS)} left`) : tx('الاشتراك', 'Subscribe')}</button>`}<button class="hb" data-a="lang" lang="${tx('en', 'ar')}" aria-label="${tx('Switch to English', 'التبديل إلى العربية')}">${tx('EN', 'عربي')}</button><button class="hb" data-a="go" data-v="settings" aria-label="${tx('الإعدادات', 'Settings')}">${ic('gear')}</button>`;
+  $('#hbtns').innerHTML = `${member() ? '' : `<button class="hb pill" data-a="go" data-v="pro">${trialLeft() ? tx(`تجربة: ${pl(trialLeft(), DAYS)}`, `${pl(trialLeft(), DAYS)} left`) : tx('الاشتراك', 'Subscribe')}</button>`}<button class="hb" data-a="lang" lang="${tx('en', 'ar')}" aria-label="${tx('Switch to English', 'التبديل إلى العربية')}">${tx('EN', 'عربي')}</button><button class="hb" data-a="go" data-v="settings" aria-label="${tx('الإعدادات', 'Settings')}">${ic('gear')}</button>`;
   $('#nav').innerHTML = TABS().map(([v, n, i]) => `<button data-a="go" data-v="${v}"${TAB[R.v] === v ? ' aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('');
   const m = document.querySelector('meta[name=theme-color]'); m.content = getComputedStyle(app).getPropertyValue('--st').trim(); show(o.stage);
 }
 const planList = () => D.build(R.m, R.goal, S.place, S.lv);
 const A = {
-  lang() { setLang(isEn() ? 'ar' : 'en'); }, up, go(b) { const d = b.dataset, r = { v: d.v }; if (d.m) r.m = d.m; if (d.id) r.id = d.id; if (d.goalPick) r.goal = d.goalPick; if (d.v === 'pro' || d.v === 'settings') { r.from = ['pro', 'settings'].includes(R.v) ? { v: 'body' } : R; } go(r); },
+  lang() { setLang(isEn() ? 'ar' : 'en'); }, up, go(b) { const d = b.dataset, r = { v: d.v }; if (d.m) r.m = d.m; if (d.id) r.id = d.id; if (d.goalPick) r.goal = d.goalPick; if (d.v === 'pro' || d.v === 'settings') { r.from = ['pro', 'settings'].includes(R.v) ? { v: 'body' } : R; } if (d.v === 'privacy') r.from = R; go(r); },
   list() { R.list = !R.list; render(); }, lock() { go({ v: 'pro', from: R }); },
   set(b) { const k = b.dataset.k, v = b.dataset.val; if (k === 'lang') return setLang(v); if (k === 'goal') { R.goal = v; R.ex = null; } else { const f = k.slice(2); R.b[f] = f === 'goal' ? v : +v; } render(); },
   ex(b) { const id = b.dataset.id; if (R.v === 'plan') { R.ex = id; go({ v: 'ex', id, goal: R.goal, m: R.m, list: planList(), from: R }); } else go({ ...R, id, d: null }, true), panel.scrollTop = 0; },
@@ -319,6 +341,12 @@ const A = {
   flip() { if (stage) { stage.goal.az += Math.PI; stage.need = true; stage.touched = true; } },
   pause() { if (!player) return; player.paused = !player.paused; show(shown); }, speed() { if (!player) return; player.speed = player.speed === 1 ? .5 : 1; show(shown); },
   trial() { S.trial = Date.now(); save(); go(R.from && R.from.v !== 'pro' ? R.from : { v: 'body' }); toast(tx('بدأت تجربتك، كل شيء مفتوح', 'Your trial has started. Everything is open.')); },
+  async subbuy() { if (stBusy) return; stBusy = 'buy'; stMsg = ''; render(); const r = await ST.buy(); if (r !== 'cancel') await stCheck(); stBusy = '';
+    if (sub()) { go(R.from && R.from.v !== 'pro' ? R.from : { v: 'body' }); return toast(tx('تم الاشتراك، كل شيء مفتوح', 'You are subscribed. Everything is open.')); }
+    stMsg = r === 'pending' ? tx('الدفع قيد الموافقة. يفتح الاشتراك تلقائياً عندما يكتمل.', 'Your payment is waiting for approval. The subscription opens by itself once it completes.') : r === 'cancel' ? '' : tx('لم يكتمل الاشتراك ولم يصلنا تأكيد من المتجر. إذا خُصم المبلغ، اضغط استرجاع.', 'The subscription did not complete and the store sent no confirmation. If you were charged, tap Restore.'); render(); },
+  async subrestore() { if (stBusy) return; stBusy = 'restore'; stMsg = ''; render(); let ok = true; try { await ST.restore(); } catch (_) { ok = false; } await stCheck(); stBusy = '';
+    stMsg = sub() ? '' : ok ? tx('لا يوجد اشتراك فعّال على حساب المتجر هذا.', 'There is no active subscription on this store account.') : tx('تعذّر الاسترجاع. تأكد من الإنترنت وحاول مرة ثانية.', 'Restore failed. Check your connection and try again.'); render(); if (sub()) toast(tx('رجع اشتراكك', 'Your subscription is back')); },
+  submanage() { ST.manage().catch(() => toast(tx('افتح الاشتراكات من إعدادات حسابك في المتجر', 'Open Subscriptions in your store account settings'))); }, async subretry() { stTry = 0; render(); await stSync(); },
   async activate() { const v = $('#lic-code').value, m = $('#licmsg'); if (!v.trim()) return m.textContent = tx('ألصق الكود أولاً.', 'Paste the code first.'); const r = readCode(v); if (r.err) return m.textContent = r.err; S.lic = v.trim(); licCache = null; if (r.course) { S.mine = r.course; if (S.course && S.course.id === 'mine') S.course = null; save(); go({ v: 'course', id: 'mine' }); return toast(tx('وصل كورسك من المدرب', 'Your coach course has arrived')); } save(); go({ v: 'pro' }, true); toast(tx('تم التفعيل', 'Activated')); },
   async copy(b) { if (!await copy(b.dataset.t)) toast(tx('حدّد الرقم وانسخه يدوياً', 'Select the ID and copy it by hand')); },
   async copyreq() { if (!await copy(reqText())) toast(tx('المتصفح منع النسخ، استخدم زر المراسلة', 'Your browser blocked copying. Use the message button.')); },
@@ -339,7 +367,8 @@ function setLang(l) { if (l === S.lang) return; S.lang = l; save(); applyLang();
 applyLang();
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ R, inp }));
-const begin = d => { if (d && d.R && V[d.R.v]) { R = d.R; if (d.inp) inp = d.inp; } try { history.replaceState({ r: R }, ''); } catch (_) { } render(); boot3d(); };
+if (ST) { document.addEventListener('visibilitychange', () => { if (!document.hidden && !stBusy) stSync(); }); }
+const begin = d => { if (d && d.R && V[d.R.v]) { R = d.R; if (d.inp) inp = d.inp; } try { history.replaceState({ r: R }, ''); } catch (_) { } render(); boot3d(); if (ST) stSync(); };
 if (hot && hot.ready) hot.ready(begin); else begin(hot && hot.data);
 if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => { });
 }

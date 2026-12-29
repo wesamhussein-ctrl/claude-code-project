@@ -18,6 +18,8 @@ window.CONFIG = {
   ],
   // كورس شخصي: المدرب يشوف صور الزبون ويبني له كورساً. ضع null بدل السطر لإخفاء الخدمة
   coach: { price: '$100' },
+  // رمز الاشتراك في App Store و Google Play، يُكتب نفسه في المتجرين. يخص نسخة المتاجر فقط، والسعر يُحدَّد هناك
+  storeProduct: 'my_muscle_monthly',
   trialDays: 7,            // تجربة مجانية مرة واحدة لكل جهاز، 0 لإلغائها
   freePerList: 2,          // عدد التمارين المجانية لكل عضلة وهدف
   publicKey: 'mEIQYL94Wuh8yrmVgPIRcO5qPRNocDASEiSXbWN6AC0=',
